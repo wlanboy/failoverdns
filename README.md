@@ -1,6 +1,6 @@
 # failoverdns
 
-Failover DNS for nodeping and cloudflare
+Failover DNS for nodeping and cloudflare. A cron job runs the bash script `dnsupdate` every 5 minutes. The script reads the NodePing check results of each web server, selects the server with the most successful checks and points the Cloudflare A record of the domain to its IP address.
 
 It is easy to run your website on different servers. 
 It is easy to run databases accross different servers. 
@@ -62,11 +62,23 @@ Content:
 
 So one ip per line. I am using the order to priorize the servers because the script is taking the first usable ip to update the DNS record.
 
+The script also reads `~/results`. This file contains one NodePing report URL per line, in the same order as `~/ips`:
+```
+https://nodeping.com/reports/results/[id of test]/100?format=json
+```
+
+The repository contains example files for both (`ips` and `results`).
+
 ## get script
 ```
 wget -O dnsupdate https://raw.githubusercontent.com/wlanboy/failoverdns/refs/heads/master/dnsupdate
 chmod +x ~/dnsupdate
 ```
+
+## configuration
+Set the variables `domain`, `cloudflarelogin` and `cloudflaretoken` at the top of `dnsupdate`.
+
+For each IP address in `~/ips` the script downloads the NodePing report and counts the checks with the result `Success`. It selects the server with the most successful checks. Then it looks up the record ID of the domain at Cloudflare and compares the selected IP address with the current one from `dig`. Only if they differ, the script updates the A record.
 
 ## crontab
 Last step is creating a cron job calling this script every 5 minutes:
@@ -76,7 +88,7 @@ crontab -e
 
 Add line:
 ```
-/5 * * * * /usr/bash ~/dnsupdate
+*/5 * * * * /bin/bash ~/dnsupdate
 ```
 
 ## Next step is to add CloudFlare support.
@@ -85,6 +97,8 @@ First thing you need is the API-KEY, which can be found on the buttom of your Ac
 The API itself is easy, but is using JSON.
 So we need some Ruby magic to get this done.
 see: https://github.com/wlanboy/failoverdns/blob/master/dnsupdate.rb
+
+The Ruby script does not read `~/ips` and `~/results`. Domain, Cloudflare login and token as well as the NodePing report URLs with their IP addresses are set at the top of `dnsupdate.rb`. It selects the server with the fewest failed checks that is still up.
 
 ## Cloudflare API
 list domains and records
